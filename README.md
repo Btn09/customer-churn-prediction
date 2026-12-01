@@ -1,90 +1,92 @@
-# Müşteri Kaybı (Churn) Tahmini ve Kampanya Hedefleme
+# Customer Churn Prediction and Campaign Targeting
 
-Bir telekom şirketinde hangi müşterilerin ayrılacağını tahmin eden ve asıl soruyu cevaplayan bir sistem:
-**elde tutma kampanyasını kime yapalım ki kâr en yüksek olsun?**
+**English** | [Türkçe](README.tr.md)
 
-Churn modelleri genelde doğrulukla değerlendiriliyor, ama şirket için önemli olan para. Herkese kampanya yapmak
-pahalı (zaten kalacak müşterilere de indirim veriliyor), kimseye yapmamak da müşteri kaybettiriyor. Bu projede
-modelin olasılıklarını müşteri başına beklenen kâra çevirip kampanya stratejilerini karşılaştırdım.
+A system that predicts which customers of a telecom company will leave, and answers the real question:
+**whom should we target with a retention campaign to maximize profit?**
 
-- 4 model karşılaştırması (lojistik regresyon, Random Forest, XGBoost, LightGBM)
-- Olasılık kalibrasyonu kontrolü (kâr hesabı olasılığın kendisine dayandığı için)
-- Kampanya kâr modeli ve strateji karşılaştırması, varsayımlara duyarlılık analizi
-- SHAP ile müşteri bazında "neden riskli" açıklaması
-- FastAPI servisi (tek müşteri ve toplu kampanya listesi), testler, Dockerfile
+Churn models are usually evaluated by accuracy, but what matters to the company is money. Targeting everyone is expensive
+(customers who would stay anyway also get a discount), and targeting no one loses customers. In this project I converted
+the model's probabilities into expected profit per customer and compared campaign strategies.
 
-## Veri
+- A comparison of 4 models (logistic regression, Random Forest, XGBoost, LightGBM)
+- A probability calibration check (since the profit calculation relies on the probability itself)
+- A campaign profit model, strategy comparison and sensitivity analysis on the assumptions
+- Per-customer "why at risk" explanations with SHAP
+- FastAPI service (single customer and batch campaign list), tests, Dockerfile
 
-[IBM Telco Customer Churn](https://github.com/IBM/telco-customer-churn-on-icp4d): 7.043 müşteri, %26,5'i ayrılmış.
-Demografi, abonelik süresi, sözleşme türü, internet ve ek hizmetler, ödeme yöntemi, aylık ve toplam ücret.
-%60 eğitim / %20 doğrulama / %20 test, churn oranı her bölümde aynı. Model seçimi, kalibrasyon ve hedeflenecek
-müşteri oranı doğrulama setinde; aşağıdaki sonuçlar test setinde (1.409 müşteri, 374'ü ayrılmış).
+## Data
 
-## Sonuçlar
+[IBM Telco Customer Churn](https://github.com/IBM/telco-customer-churn-on-icp4d): 7,043 customers, 26.5% of whom left.
+Demographics, tenure, contract type, internet and add-on services, payment method, monthly and total charges.
+60% training / 20% validation / 20% test, with the same churn rate in each split. Model selection, calibration and the share
+of customers to target were decided on the validation set; the results below are on the test set (1,409 customers, 374 of whom left).
 
-### Model karşılaştırması
+## Results
 
-| Model | Doğrulama ROC-AUC | Doğrulama PR-AUC | Test ROC-AUC |
+### Model comparison
+
+| Model | Validation ROC-AUC | Validation PR-AUC | Test ROC-AUC |
 | --- | --- | --- | --- |
-| **Lojistik Regresyon** (seçilen) | **0,860** | 0,678 | **0,832** |
-| XGBoost | 0,858 | 0,680 | 0,832 |
-| Random Forest | 0,857 | 0,672 | 0,832 |
-| LightGBM | 0,850 | 0,671 | 0,820 |
+| **Logistic Regression** (selected) | **0.860** | 0.678 | **0.832** |
+| XGBoost | 0.858 | 0.680 | 0.832 |
+| Random Forest | 0.857 | 0.672 | 0.832 |
+| LightGBM | 0.850 | 0.671 | 0.820 |
 
-Ağaç modelleri lojistik regresyonu geçemedi. Veri küçük ve ilişkiler büyük ölçüde doğrusal (sözleşme türü,
-abonelik süresi); bu durumda basit ve yorumlanabilir model tercih edilir.
+The tree models could not beat logistic regression. The data is small and the relationships are largely linear (contract
+type, tenure); in that case the simple, interpretable model is preferred.
 
-### Kalibrasyon
+### Calibration
 
-Kâr hesabı "bu müşteri %40 ihtimalle ayrılacak" gibi olasılıkları doğrudan kullandığı için olasılıkların gerçekçi
-olması gerekiyor. Doğrulama setinde sigmoid kalibrasyonu denedim; lojistik regresyon zaten iyi kalibre olduğu için
-fark etmedi (test Brier skoru 0,1415 → 0,1420).
+The profit calculation uses probabilities such as "this customer will leave with 40% probability" directly, so the
+probabilities need to be realistic. I tried sigmoid calibration on the validation set; since logistic regression was
+already well calibrated, it made no difference (test Brier score 0.1415 → 0.1420).
 
-![kalibrasyon](reports/figures/kalibrasyon.png)
+![calibration](reports/figures/kalibrasyon.png)
 
-### Kampanya kârı
+### Campaign profit
 
-Varsayımlar (`src/kampanya.py`):
-- Hedeflenen müşteriye 1 aylık ücretsiz kullanım teklif ediliyor, ayrıca kişi başı 5 $ iletişim maliyeti var.
-- Ayrılacak bir müşteri teklifle %30 ihtimalle kalıyor; kalırsa 12 aylık geliri korunuyor.
-- Zaten kalacak bir müşteri de teklifi kabul ediyor, yani hediye edilen ay boşa gidiyor.
+Assumptions (`src/kampanya.py`):
+- A targeted customer is offered 1 month of free service, plus a contact cost of $5 per person.
+- A customer who would leave stays with 30% probability thanks to the offer; if they stay, 12 months of revenue are kept.
+- A customer who would stay anyway also accepts the offer, so the free month is wasted.
 
-Test setinde (1.409 müşteri):
+On the test set (1,409 customers):
 
-| Strateji | Kâr |
+| Strategy | Profit |
 | --- | --- |
-| Kimseye kampanya yapma | 0 $ |
-| Herkese kampanya | 23.106 $ |
-| Rastgele 569 müşteri | 9.468 $ |
-| **Model: en riskli %40 (569 müşteri)** | **53.400 $** |
-| Model: beklenen kârı pozitif olanlar (579 müşteri) | 52.788 $ |
+| Target no one | $0 |
+| Target everyone | $23,106 |
+| 569 random customers | $9,468 |
+| **Model: riskiest 40% (569 customers)** | **$53,400** |
+| Model: customers with positive expected profit (579 customers) | $52,788 |
 
-Model, müşterilerin yalnızca %40'ına ulaşarak herkese kampanya yapmanın **2,3 katı** kâr getiriyor.
-Hedeflenecek oran (%40) doğrulama setinde seçildi, testte aynısı uygulandı.
+By reaching only 40% of customers, the model brings **2.3 times** the profit of targeting everyone.
+The share to target (40%) was chosen on the validation set and applied unchanged to the test set.
 
-![kâr eğrisi](reports/figures/kar_egrisi.png)
+![profit curve](reports/figures/kar_egrisi.png)
 
-İkna oranı varsayımı değişirse (müşteri başına beklenen kâr > 0 kuralıyla):
+If the persuasion rate assumption changes (with the rule expected profit per customer > 0):
 
-| İkna oranı | Model kaç kişiyi hedefliyor | Model kârı | Herkese kampanya kârı |
+| Persuasion rate | Customers targeted by the model | Model profit | Profit of targeting everyone |
 | --- | --- | --- | --- |
-| %10 | 309 | 6.386 $ | -38.855 $ |
-| %20 | 494 | 26.060 $ | -7.874 $ |
-| %30 | 579 | 52.788 $ | 23.106 $ |
-| %50 | 696 | 105.586 $ | 85.068 $ |
+| 10% | 309 | $6,386 | -$38,855 |
+| 20% | 494 | $26,060 | -$7,874 |
+| 30% | 579 | $52,788 | $23,106 |
+| 50% | 696 | $105,586 | $85,068 |
 
-Kampanya ne kadar az etkiliyse modelle hedeflemek o kadar önemli hale geliyor: ikna oranı %10-20 iken herkese
-kampanya zarar ettiriyor, model ise hâlâ kâr ediyor.
+The less effective the campaign, the more important model-based targeting becomes: at a 10-20% persuasion rate,
+targeting everyone loses money while the model still makes a profit.
 
-### Kim neden ayrılıyor? (SHAP)
+### Who leaves and why? (SHAP)
 
-![özellik önemi](reports/figures/shap_onem.png)
+![feature importance](reports/figures/shap_onem.png)
 
-En etkili özellikler abonelik süresi, sözleşme türü, toplam ödeme, internet türü ve çevrimiçi güvenlik hizmeti.
-Yeni, aylık sözleşmeli, fiber internetli ve elektronik çekle ödeyen müşteriler en riskli grup; ek güvenlik ve teknik
-destek hizmeti alanlar daha sadık.
+The most influential features are tenure, contract type, total charges, internet type and the online security service.
+New customers on monthly contracts, with fiber internet and paying by electronic check are the riskiest group; those with
+online security and tech support services are more loyal.
 
-![örnek müşteri](reports/figures/shap_ornek_musteri.png)
+![example customer](reports/figures/shap_ornek_musteri.png)
 
 ## API
 
@@ -92,13 +94,13 @@ destek hizmeti alanlar daha sadık.
 uvicorn api.app:app      # http://127.0.0.1:8000/docs
 ```
 
-| Uç nokta | Açıklama |
+| Endpoint | Description |
 | --- | --- |
-| `GET /saglik` | Servis durumu |
-| `POST /musteri` | Tek müşteri: churn olasılığı, risk seviyesi, kampanya önerisi, nedenler |
-| `POST /kampanya` | Müşteri listesi: kimlere kampanya yapılmalı, toplam beklenen kâr |
+| `GET /saglik` | Service status |
+| `POST /musteri` | Single customer: churn probability, risk level, campaign recommendation, reasons |
+| `POST /kampanya` | Customer list: whom to target, total expected profit |
 
-Örnek cevap:
+Example response:
 
 ```json
 {"churn_olasiligi": 0.8717, "risk": "yüksek", "kampanya_onerisi": true, "beklenen_kampanya_kari": 253.34,
@@ -107,14 +109,17 @@ uvicorn api.app:app      # http://127.0.0.1:8000/docs
               {"ozellik": "Sözleşme", "deger": "Month-to-month", "etki": 0.346}]}
 ```
 
-Docker ile:
+(Churn probability 0.87, high risk, campaign recommended with an expected profit of $253; the top reasons are tenure of
+1 month, fiber optic internet and a month-to-month contract.)
+
+With Docker:
 
 ```bash
 docker build -t churn-api .
 docker run -p 8000:8000 churn-api
 ```
 
-## Çalıştırma
+## Running
 
 ```bash
 python -m venv .venv
@@ -122,39 +127,40 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-`Telco-Customer-Churn.csv` dosyasını [IBM'in deposundan](https://github.com/IBM/telco-customer-churn-on-icp4d/tree/master/data)
-indirip `data/` altına koyun.
+Download `Telco-Customer-Churn.csv` from [IBM's repository](https://github.com/IBM/telco-customer-churn-on-icp4d/tree/master/data)
+and put it in `data/`.
 
 ```bash
-python -m src.egit        # modeller, kalibrasyon, kampanya sonuçları
-python -m src.acikla      # SHAP grafikleri
-python -m src.cikarim     # API için SHAP arka plan örneklemi
+python -m src.egit        # models, calibration, campaign results
+python -m src.acikla      # SHAP figures
+python -m src.cikarim     # SHAP background sample for the API
 pytest
 ```
 
-## Klasör yapısı
+## Project structure
 
 ```
 src/
-  veri.py        veri okuma, özellikler, bölme
-  modeller.py    karşılaştırılan modeller (ön işleme dahil pipeline)
-  kampanya.py    kampanya kâr modeli
-  egit.py        eğitim, kalibrasyon, strateji karşılaştırması
-  acikla.py      SHAP; one-hot sütunları asıl özellik altında toplanıyor
-  cikarim.py     müşteri puanlama (API için)
-api/app.py       FastAPI servisi
-tests/           API testleri
-models/          kalibre edilmiş model, SHAP arka planı
-reports/         sonuçlar ve grafikler
+  veri.py        data loading, features, split
+  modeller.py    compared models (pipelines including preprocessing)
+  kampanya.py    campaign profit model
+  egit.py        training, calibration, strategy comparison
+  acikla.py      SHAP; one-hot columns are grouped under the original feature
+  cikarim.py     customer scoring (for the API)
+api/app.py       FastAPI service
+tests/           API tests
+models/          calibrated model, SHAP background
+reports/         results and figures
 ```
 
-## Sınırlamalar
+## Limitations
 
-- Kampanyanın etkisi (ikna oranı) varsayım; gerçekte bir A/B testiyle ölçülmesi gerekir. Daha da iyisi, kampanyanın
-  kimde işe yaradığını doğrudan tahmin eden bir uplift modeli; bunun için kampanya geçmişi verisi lazım.
-- Gelir olarak 12 aylık ücreti kullandım; gerçek müşteri yaşam boyu değeri (kâr marjı, beklenen süre) daha doğru olur.
-- Veri tek bir zaman kesiti; ayrılma zamanı bilinmediği için "ne zaman ayrılacak" sorusu (sağkalım analizi) cevaplanamıyor.
+- The campaign effect (persuasion rate) is an assumption; in practice it should be measured with an A/B test. Even better
+  would be an uplift model that directly predicts for whom the campaign works; that requires campaign history data.
+- I used 12 months of charges as revenue; real customer lifetime value (profit margin, expected tenure) would be more accurate.
+- The data is a single snapshot; since the time of leaving is unknown, the question "when will they leave" (survival
+  analysis) cannot be answered.
 
-## Yazar
+## Author
 
-Batın Dikilitaş, Kocaeli Üniversitesi Yapay Zeka ve Makine Öğrenmesi
+Batın Dikilitaş, Kocaeli University, Artificial Intelligence and Machine Learning
