@@ -68,7 +68,7 @@ async def lifespan(app):
     durum.clear()
 
 
-app = FastAPI(title="Müşteri Kaybı Tahmini", lifespan=lifespan)
+app = FastAPI(title="Customer Churn Prediction", lifespan=lifespan)
 
 
 @app.get("/saglik")

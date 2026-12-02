@@ -115,8 +115,8 @@ Example response:
 With Docker:
 
 ```bash
-docker build -t churn-api .
-docker run -p 8000:8000 churn-api
+docker build -t customer-churn-prediction .
+docker run -p 8000:8000 customer-churn-prediction
 ```
 
 ## Running

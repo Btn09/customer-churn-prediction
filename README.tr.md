@@ -112,8 +112,8 @@ uvicorn api.app:app      # http://127.0.0.1:8000/docs
 Docker ile:
 
 ```bash
-docker build -t churn-api .
-docker run -p 8000:8000 churn-api
+docker build -t customer-churn-prediction .
+docker run -p 8000:8000 customer-churn-prediction
 ```
 
 ## Çalıştırma

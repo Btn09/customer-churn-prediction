@@ -20,6 +20,16 @@ TURKCE = {
     "TotalCharges": "Toplam ödeme", "hizmet_sayisi": "Hizmet sayısı",
 }
 
+INGILIZCE = {
+    "gender": "Gender", "SeniorCitizen": "Senior citizen", "Partner": "Has partner", "Dependents": "Has dependents",
+    "InternetService": "Internet service", "Contract": "Contract", "PaperlessBilling": "Paperless billing",
+    "PaymentMethod": "Payment method", "PhoneService": "Phone service", "MultipleLines": "Multiple lines",
+    "OnlineSecurity": "Online security", "OnlineBackup": "Online backup",
+    "DeviceProtection": "Device protection", "TechSupport": "Tech support", "StreamingTV": "Streaming TV",
+    "StreamingMovies": "Streaming movies", "tenure": "Tenure (months)", "MonthlyCharges": "Monthly charges",
+    "TotalCharges": "Total charges", "hizmet_sayisi": "Number of services",
+}
+
 
 def ham_pipeline(model):
     """Kalibre edilmiş modelin içindeki asıl pipeline'ı çıkar."""
@@ -80,9 +90,9 @@ def main():
     ortalama = np.abs(d).mean(0)
     sira = np.argsort(ortalama)[::-1][:12][::-1]
     fig, eksen = plt.subplots(figsize=(7, 5))
-    eksen.barh([TURKCE[ozellikler[j]] for j in sira], ortalama[sira], color="tab:blue")
-    eksen.set_xlabel("Ortalama |SHAP| (log-odds)")
-    eksen.set_title("Churn kararında en etkili özellikler (test)")
+    eksen.barh([INGILIZCE[ozellikler[j]] for j in sira], ortalama[sira], color="tab:blue")
+    eksen.set_xlabel("Mean |SHAP| (log-odds)")
+    eksen.set_title("Most influential features for churn (test)")
     plt.tight_layout()
     plt.savefig(KOK / "reports" / "figures" / "shap_onem.png", dpi=140)
     plt.close(fig)
@@ -93,11 +103,11 @@ def main():
     satir = d[i]
     sira = np.argsort(np.abs(satir))[::-1][:8][::-1]
     fig, eksen = plt.subplots(figsize=(7, 4.2))
-    eksen.barh([f"{TURKCE[ozellikler[j]]} = {X_t.iloc[i][ozellikler[j]]}" for j in sira], satir[sira],
+    eksen.barh([f"{INGILIZCE[ozellikler[j]]} = {X_t.iloc[i][ozellikler[j]]}" for j in sira], satir[sira],
                color=["tab:red" if v > 0 else "tab:blue" for v in satir[sira]])
     eksen.axvline(0, color="black", lw=0.8)
-    eksen.set_xlabel("Churn riskine katkı (log-odds)")
-    eksen.set_title(f"Örnek müşteri: churn olasılığı %{p[i] * 100:.0f}")
+    eksen.set_xlabel("Contribution to churn risk (log-odds)")
+    eksen.set_title(f"Example customer: churn probability {p[i] * 100:.0f}%")
     plt.tight_layout()
     plt.savefig(KOK / "reports" / "figures" / "shap_ornek_musteri.png", dpi=140)
     plt.close(fig)

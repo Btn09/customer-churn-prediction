@@ -113,15 +113,18 @@ def main():
     grafikler(y_t, p_ham_t, p_t, aylik_t, secilen, k_t)
 
 
+MODEL_EN = {"Lojistik Regresyon": "Logistic Regression"}
+
+
 def grafikler(y_t, p_ham, p_kal, aylik, secilen, k_t):
     fig, eksen = plt.subplots(figsize=(5.5, 5))
-    for ad, p in [("Kalibrasyon öncesi", p_ham), ("Kalibrasyon sonrası", p_kal)]:
+    for ad, p in [("Before calibration", p_ham), ("After calibration", p_kal)]:
         gercek, tahmin = calibration_curve(y_t, p, n_bins=10, strategy="quantile")
         eksen.plot(tahmin, gercek, "o-", label=f"{ad} (Brier {brier_score_loss(y_t, p):.4f})")
     eksen.plot([0, 1], [0, 1], "--", color="gray")
-    eksen.set_xlabel("Tahmin edilen churn olasılığı")
-    eksen.set_ylabel("Gerçekleşen churn oranı")
-    eksen.set_title(f"{secilen}: kalibrasyon (test)")
+    eksen.set_xlabel("Predicted churn probability")
+    eksen.set_ylabel("Observed churn rate")
+    eksen.set_title(f"{MODEL_EN.get(secilen, secilen)}: calibration (test)")
     eksen.legend(fontsize=8)
     plt.tight_layout()
     plt.savefig(GRAFIK / "kalibrasyon.png", dpi=140)
@@ -130,13 +133,13 @@ def grafikler(y_t, p_ham, p_kal, aylik, secilen, k_t):
     egri = kar_egrisi(p_kal, y_t, aylik)
     x = np.arange(len(egri)) / len(y_t) * 100
     fig, eksen = plt.subplots(figsize=(8, 4.5))
-    eksen.plot(x, egri, label="Modelin sıralamasıyla")
-    eksen.plot([0, 100], [0, egri[-1]], "--", color="gray", label="Rastgele seçim (ortalama)")
-    eksen.axvline(k_t / len(y_t) * 100, color="tab:red", ls=":", label="Doğrulamada seçilen oran")
+    eksen.plot(x, egri, label="Ranked by the model")
+    eksen.plot([0, 100], [0, egri[-1]], "--", color="gray", label="Random selection (average)")
+    eksen.axvline(k_t / len(y_t) * 100, color="tab:red", ls=":", label="Share chosen on validation")
     eksen.axhline(0, color="black", lw=0.8)
-    eksen.set_xlabel("Hedeflenen müşteri oranı (%), en riskliden başlayarak")
-    eksen.set_ylabel("Kampanya kârı ($)")
-    eksen.set_title("Test setinde kampanya kârı")
+    eksen.set_xlabel("Share of customers targeted (%), starting from the riskiest")
+    eksen.set_ylabel("Campaign profit ($)")
+    eksen.set_title("Campaign profit on the test set")
     eksen.legend()
     plt.tight_layout()
     plt.savefig(GRAFIK / "kar_egrisi.png", dpi=140)
